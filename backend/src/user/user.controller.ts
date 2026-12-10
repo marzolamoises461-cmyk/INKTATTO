@@ -6,11 +6,8 @@ import { UserService } from './user.service';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 
 @Controller('users')
-@ApiTags('users')
-@ApiBearerAuth('JWT')
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles('admin')
 export class UserController {
@@ -39,6 +36,6 @@ export class UserController {
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   remove(@Param('id', ParseIntPipe) id: number): Promise<void> {
-    return this.users.deactivate(id);
+    return this.users.remove(id);
   }
 }

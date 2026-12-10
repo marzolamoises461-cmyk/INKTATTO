@@ -9,7 +9,6 @@ import { LoginDto } from './dto/login.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { AuthResponse } from './interfaces/auth-response.interface';
 import { JwtPayload } from './interfaces/jwt-payload.interface';
-import { PasswordResetService } from './password-reset.service';
 
 @Injectable()
 export class AuthService {
@@ -17,7 +16,6 @@ export class AuthService {
     private readonly users: UserService,
     private readonly jwt: JwtService,
     private readonly config: ConfigService,
-    private readonly passwordResets: PasswordResetService,
   ) {}
 
   async register(dto: RegisterDto): Promise<AuthResponse> {
@@ -27,22 +25,6 @@ export class AuthService {
 
   async updateProfile(userId: number, dto: UpdateProfileDto): Promise<User> {
     return this.users.update(userId, { fullName: dto.fullName, email: dto.email });
-  }
-
-  requestPasswordReset(email: string): Promise<{ message: string }> {
-    return this.passwordResets.requestReset(email);
-  }
-
-  resetPassword(token: string, newPassword: string): Promise<{ message: string }> {
-    return this.passwordResets.resetPassword(token, newPassword);
-  }
-
-  changePassword(
-    userId: number,
-    currentPassword: string,
-    newPassword: string,
-  ): Promise<{ message: string }> {
-    return this.passwordResets.changePassword(userId, currentPassword, newPassword);
   }
 
   /**

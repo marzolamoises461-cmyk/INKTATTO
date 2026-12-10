@@ -5,10 +5,9 @@ import { RolesGuard } from '../auth/guards/roles.guard';
 import { CatalogController } from './catalog.controller';
 import { CatalogService } from './catalog.service';
 import { TattooDesign } from './entities/tattoo-design.entity';
-import { UserFavorite } from './entities/user-favorite.entity';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([TattooDesign, UserFavorite])],
+  imports: [TypeOrmModule.forFeature([TattooDesign])],
   controllers: [CatalogController],
   providers: [CatalogService, JwtAuthGuard, RolesGuard],
 })

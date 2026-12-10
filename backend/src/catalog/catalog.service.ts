@@ -4,34 +4,10 @@ import { Repository } from 'typeorm';
 import { CreateTattooDesignDto } from './dto/create-tattoo-design.dto';
 import { UpdateTattooDesignDto } from './dto/update-tattoo-design.dto';
 import { TattooDesign } from './entities/tattoo-design.entity';
-import { UserFavorite } from './entities/user-favorite.entity';
 
 @Injectable()
 export class CatalogService {
-  constructor(
-    @InjectRepository(TattooDesign) private readonly designs: Repository<TattooDesign>,
-    @InjectRepository(UserFavorite) private readonly favorites: Repository<UserFavorite>,
-  ) {}
-
-  async findFavorites(userId: number): Promise<{ favorites: string[] }> {
-    const rows = await this.favorites.find({
-      where: { userId },
-      order: { createdAt: 'ASC' },
-    });
-    return { favorites: rows.map((row) => row.designSlug) };
-  }
-
-  async toggleFavorite(userId: number, designSlug: string): Promise<{ favorites: string[] }> {
-    const normalizedSlug = designSlug.trim();
-    if (!normalizedSlug) throw new NotFoundException('El diseño no existe');
-    const existing = await this.favorites.findOne({ where: { userId, designSlug: normalizedSlug } });
-    if (existing) {
-      await this.favorites.remove(existing);
-    } else {
-      await this.favorites.save(this.favorites.create({ userId, designSlug: normalizedSlug }));
-    }
-    return this.findFavorites(userId);
-  }
+  constructor(@InjectRepository(TattooDesign) private readonly designs: Repository<TattooDesign>) {}
 
   findPublished(): Promise<TattooDesign[]> {
     return this.designs.find({ where: { isActive: true }, order: { createdAt: 'DESC' } });

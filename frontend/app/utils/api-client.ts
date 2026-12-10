@@ -9,27 +9,14 @@ export interface ApiUser {
 
 export interface ApiBooking {
   id: number
-  images: Array<{ id: number; url: string; mimeType: string; sizeBytes: number; createdAt: string }>
-  artistId: number
-  artistRef: { id: number; name: string }
-  estimatedDurationMinutes: number | null
-  quotedPrice: string | null
-  depositAmount: string | null
-  depositPaymentStatus: 'PENDING' | 'APPROVED' | 'DECLINED' | 'ERROR' | 'VOIDED' | null
-  depositPaymentPaidAt: string | null
-  adminNotes?: string | null
-  rejectionReason: string | null
-  cancellationReason: string | null
+  artist: string
   date: string
   time: string
   bodyArea: string
   size: string
   idea: string
-  status: 'pending' | 'quoted' | 'confirmed' | 'completed' | 'cancelled' | 'rejected'
+  status: 'pending' | 'confirmed' | 'cancelled'
   createdAt: string
-  updatedAt: string
-  cancelledAt: string | null
-  updatedById: number | null
   user?: ApiUser
 }
 

@@ -66,9 +66,8 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import StudioLayout from '../../components/StudioLayout.vue'
 import { designs } from '../../data/studio'
-import { readFavorites, saveFavorites } from '../../utils/studio-storage'
+import { readFavorites, toggleFavorite } from '../../utils/studio-storage'
 
-const { initialize, getFavorites, toggleFavorite } = useAuth()
 const route = useRoute()
 const slug = computed(() => String(route.params.slug ?? ''))
 const design = computed(() => designs.find((item) => item.slug === slug.value))
@@ -80,24 +79,17 @@ const favorites = ref<string[]>([])
 const storageMessage = ref('')
 const isFavorite = computed(() => favorites.value.includes(slug.value))
 
-onMounted(async () => {
-  await initialize()
+onMounted(() => {
   try {
-    favorites.value = await getFavorites()
-    saveFavorites(favorites.value)
-  } catch {
-    try {
-      favorites.value = readFavorites()
-    } catch (error) {
-      storageMessage.value = error instanceof Error ? error.message : 'No se pudieron cargar los favoritos.'
-    }
+    favorites.value = readFavorites()
+  } catch (error) {
+    storageMessage.value = error instanceof Error ? error.message : 'No se pudieron cargar los favoritos.'
   }
 })
 
-async function toggle() {
+function toggle() {
   try {
-    favorites.value = await toggleFavorite(slug.value)
-    saveFavorites(favorites.value)
+    favorites.value = toggleFavorite(slug.value)
     storageMessage.value = ''
   } catch (error) {
     storageMessage.value = error instanceof Error ? error.message : 'No se pudo actualizar el favorito.'

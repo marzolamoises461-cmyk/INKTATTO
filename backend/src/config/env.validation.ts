@@ -45,74 +45,6 @@ export function validateEnvironment(
     'JWT_EXPIRATION',
   );
 
-  const mailKeys = ['SMTP_HOST', 'SMTP_PORT', 'SMTP_SECURE', 'SMTP_USER', 'SMTP_PASSWORD', 'MAIL_FROM', 'MAIL_STUDIO_EMAIL'];
-  const configuredMailKeys = mailKeys.filter((key) => {
-    const value = config[key];
-    return typeof value === 'string' && value.trim().length > 0;
-  });
-  if (configuredMailKeys.length > 0 && configuredMailKeys.length !== mailKeys.length) {
-    throw new Error('Configura todas las variables SMTP y MAIL para habilitar notificaciones por correo.');
-  }
-  if (config.NODE_ENV === 'production' && configuredMailKeys.length === 0) {
-    throw new Error('Configura SMTP y MAIL_STUDIO_EMAIL para habilitar notificaciones por correo en producción.');
-  }
-  if (configuredMailKeys.length > 0) {
-    positiveInteger(config.SMTP_PORT, 'SMTP_PORT');
-    if (Number(config.SMTP_PORT) > 65535) throw new Error('SMTP_PORT debe estar entre 1 y 65535.');
-    if (!['true', 'false'].includes(String(config.SMTP_SECURE).toLowerCase())) {
-      throw new Error('SMTP_SECURE debe ser true o false.');
-    }
-    for (const key of ['MAIL_FROM', 'MAIL_STUDIO_EMAIL']) {
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(config[key]).trim())) {
-        throw new Error(`${key} debe ser una dirección de correo válida.`);
-      }
-    }
-  }
-
-  const cloudinaryKeys = ['CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET'];
-  const configuredCloudinaryKeys = cloudinaryKeys.filter((key) => {
-    const value = config[key];
-    return typeof value === 'string' && value.trim().length > 0;
-  });
-  if (configuredCloudinaryKeys.length > 0 && configuredCloudinaryKeys.length !== cloudinaryKeys.length) {
-    throw new Error('Configura todas las variables CLOUDINARY para habilitar las imágenes de referencia.');
-  }
-  if (config.NODE_ENV === 'production' && configuredCloudinaryKeys.length === 0) {
-    throw new Error('Configura las variables CLOUDINARY para habilitar imágenes de citas en producción.');
-  }
-
-  const wompiKeys = ['WOMPI_PUBLIC_KEY', 'WOMPI_INTEGRITY_SECRET', 'WOMPI_EVENTS_SECRET'];
-  const configuredWompiKeys = wompiKeys.filter((key) => {
-    const value = config[key];
-    return typeof value === 'string' && value.trim().length > 0;
-  });
-  if (configuredWompiKeys.length > 0 && configuredWompiKeys.length !== wompiKeys.length) {
-    throw new Error('Configura WOMPI_PUBLIC_KEY, WOMPI_INTEGRITY_SECRET y WOMPI_EVENTS_SECRET juntas.');
-  }
-  if (config.NODE_ENV === 'production' && configuredWompiKeys.length === 0) {
-    throw new Error('Configura las credenciales de Wompi para habilitar pagos de anticipos en producción.');
-  }
-  if (configuredWompiKeys.length === wompiKeys.length) {
-    const publicKey = String(config.WOMPI_PUBLIC_KEY).trim();
-    if (!/^(pub_test_|pub_prod_)[A-Za-z0-9]+$/.test(publicKey)) {
-      throw new Error('WOMPI_PUBLIC_KEY debe ser una llave pública de sandbox o producción.');
-    }
-    if (config.WOMPI_REDIRECT_URL) {
-      let redirectUrl: URL;
-      try {
-        redirectUrl = new URL(String(config.WOMPI_REDIRECT_URL).trim());
-      } catch {
-        throw new Error('WOMPI_REDIRECT_URL debe ser una URL válida.');
-      }
-      if (!['http:', 'https:'].includes(redirectUrl.protocol)) {
-        throw new Error('WOMPI_REDIRECT_URL solo admite HTTP o HTTPS.');
-      }
-      if (config.NODE_ENV === 'production' && redirectUrl.protocol !== 'https:') {
-        throw new Error('WOMPI_REDIRECT_URL debe usar HTTPS en producción.');
-      }
-    }
-  }
-
   const corsOrigins = String(config.CORS_ORIGIN ?? DEFAULTS.CORS_ORIGIN)
     .split(',')
     .map((origin) => origin.trim())
@@ -148,33 +80,5 @@ export function validateEnvironment(
     DB_PORT: String(dbPort),
     JWT_EXPIRATION: String(jwtExpiration),
     CORS_ORIGIN: corsOrigins.join(','),
-    ...(configuredMailKeys.length > 0
-      ? {
-          SMTP_HOST: String(config.SMTP_HOST).trim(),
-          SMTP_PORT: String(Number(config.SMTP_PORT)),
-          SMTP_SECURE: String(config.SMTP_SECURE).toLowerCase(),
-          SMTP_USER: String(config.SMTP_USER).trim(),
-          SMTP_PASSWORD: String(config.SMTP_PASSWORD),
-          MAIL_FROM: String(config.MAIL_FROM).trim(),
-          MAIL_STUDIO_EMAIL: String(config.MAIL_STUDIO_EMAIL).trim(),
-        }
-      : {}),
-    ...(configuredCloudinaryKeys.length > 0
-      ? {
-          CLOUDINARY_CLOUD_NAME: String(config.CLOUDINARY_CLOUD_NAME).trim(),
-          CLOUDINARY_API_KEY: String(config.CLOUDINARY_API_KEY).trim(),
-          CLOUDINARY_API_SECRET: String(config.CLOUDINARY_API_SECRET),
-        }
-      : {}),
-    ...(configuredWompiKeys.length > 0
-      ? {
-          WOMPI_PUBLIC_KEY: String(config.WOMPI_PUBLIC_KEY).trim(),
-          WOMPI_INTEGRITY_SECRET: String(config.WOMPI_INTEGRITY_SECRET).trim(),
-          WOMPI_EVENTS_SECRET: String(config.WOMPI_EVENTS_SECRET).trim(),
-          ...(config.WOMPI_REDIRECT_URL
-            ? { WOMPI_REDIRECT_URL: String(config.WOMPI_REDIRECT_URL).trim() }
-            : {}),
-        }
-      : {}),
   };
 }

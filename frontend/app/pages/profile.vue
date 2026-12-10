@@ -48,22 +48,8 @@
             <div class="client-booking__details">
               <p>{{ statusLabel(booking.status) }}</p>
               <h3>{{ booking.bodyArea }} · {{ booking.time.slice(0, 5) }}</h3>
-              <span>{{ formatBookingDate(booking.date) }} · {{ booking.artistRef.name }}<template v-if="booking.estimatedDurationMinutes"> · Duración estimada: {{ booking.estimatedDurationMinutes }} min</template></span>
-              <span v-if="booking.depositAmount !== null">Depósito acordado: {{ formatCurrency(booking.depositAmount) }}</span>
-              <span v-if="booking.quotedPrice !== null">Precio cotizado: {{ formatCurrency(booking.quotedPrice) }}</span>
-              <span v-if="booking.depositPaymentStatus === 'APPROVED'">Anticipo pagado y verificado</span>
-              <span v-else-if="booking.depositPaymentStatus === 'PENDING'">Pago del anticipo pendiente</span>
-              <span v-else-if="booking.depositPaymentStatus === 'DECLINED' || booking.depositPaymentStatus === 'ERROR'">El último intento de pago no se completó</span>
-              <span v-if="booking.rejectionReason && booking.status === 'rejected'">Motivo: {{ booking.rejectionReason }}</span>
-              <span v-if="booking.cancellationReason && booking.status === 'cancelled'">Motivo: {{ booking.cancellationReason }}</span>
+              <span>{{ formatBookingDate(booking.date) }} · {{ booking.artist }}</span>
             </div>
-            <button
-              v-if="booking.status === 'quoted' && booking.depositAmount !== null && Number(booking.depositAmount) > 0 && booking.depositPaymentStatus !== 'APPROVED'"
-              class="studio-button studio-button--small"
-              type="button"
-              :disabled="payingBookingId === booking.id"
-              @click="payDeposit(booking.id)"
-            >{{ payingBookingId === booking.id ? 'Abriendo Wompi…' : 'Pagar anticipo con Wompi' }}</button>
             <button v-if="booking.status === 'pending'" class="client-cancel" type="button" @click="cancelBooking(booking.id)">Cancelar solicitud</button>
           </article>
         </div>
@@ -91,29 +77,21 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import StudioLayout from '../components/StudioLayout.vue'
 import { designs } from '../data/studio'
-import { readFavorites, saveFavorites, formatBookingDate } from '../utils/studio-storage'
+import { readFavorites, formatBookingDate } from '../utils/studio-storage'
 
 interface BookingRecord {
   id: number
-  artistRef: { id: number; name: string }
-  estimatedDurationMinutes: number | null
-  depositAmount: string | null
-  quotedPrice: string | null
-  depositPaymentStatus: 'PENDING' | 'APPROVED' | 'DECLINED' | 'ERROR' | 'VOIDED' | null
-  depositPaymentPaidAt: string | null
+  artist: string
   date: string
   time: string
   bodyArea: string
-  status: 'pending' | 'quoted' | 'confirmed' | 'completed' | 'cancelled' | 'rejected'
-  rejectionReason: string | null
-  cancellationReason: string | null
+  status: 'pending' | 'confirmed' | 'cancelled'
 }
 
-const { user, api, initialize, logout, getFavorites } = useAuth()
+const { user, api, initialize, logout } = useAuth()
 const bookings = ref<BookingRecord[]>([])
 const favorites = ref<string[]>([])
 const loading = ref(true)
-const payingBookingId = ref<number | null>(null)
 const pageMessage = ref('')
 const editing = ref(false)
 const saving = ref(false)
@@ -129,13 +107,11 @@ onMounted(async () => {
   profileDraft.fullName = user.value.fullName
   profileDraft.email = user.value.email
   try {
-    const [items, serverFavorites] = await Promise.all([
+    const [items] = await Promise.all([
       api<BookingRecord[]>('/bookings/mine'),
-      getFavorites(),
+      Promise.resolve().then(() => { favorites.value = readFavorites() }),
     ])
     bookings.value = items
-    favorites.value = serverFavorites
-    saveFavorites(serverFavorites)
   } catch {
     pageMessage.value = 'No se pudieron cargar tus solicitudes. Comprueba que la API y MySQL estén disponibles.'
     try { favorites.value = readFavorites() } catch { favorites.value = [] }
@@ -148,34 +124,8 @@ function monthName(value: string): string {
   return new Intl.DateTimeFormat('es-CO', { month: 'short' }).format(new Date(value + 'T12:00:00'))
 }
 
-function formatCurrency(value: string): string {
-  return new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP' }).format(Number(value))
-}
-
 function statusLabel(status: BookingRecord['status']): string {
-  return status === 'confirmed' ? 'Cita confirmada'
-    : status === 'cancelled' ? 'Solicitud cancelada'
-      : status === 'rejected' ? 'Solicitud rechazada'
-        : status === 'completed' ? 'Cita realizada'
-          : status === 'quoted' ? 'Solicitud cotizada'
-            : 'Solicitud pendiente'
-}
-
-async function payDeposit(id: number): Promise<void> {
-  payingBookingId.value = id
-  pageMessage.value = ''
-  try {
-    const response = await api<{ checkoutUrl: string }>(`/bookings/${id}/deposit-payment`, { method: 'POST' })
-    const checkout = new URL(response.checkoutUrl)
-    if (checkout.origin !== 'https://checkout.wompi.co') {
-      throw new Error('La URL de pago recibida no pertenece a Wompi.')
-    }
-    window.location.assign(checkout.toString())
-  } catch (error: unknown) {
-    const detail = (error as { data?: { message?: string | string[] } }).data?.message
-    pageMessage.value = Array.isArray(detail) ? detail.join('. ') : detail ?? (error instanceof Error ? error.message : 'No se pudo iniciar el pago.')
-    payingBookingId.value = null
-  }
+  return status === 'confirmed' ? 'Cita confirmada' : status === 'cancelled' ? 'Solicitud cancelada' : 'Solicitud pendiente'
 }
 
 function startEditing(): void {
@@ -209,16 +159,8 @@ async function saveProfile(): Promise<void> {
 
 async function cancelBooking(id: number): Promise<void> {
   if (!globalThis.confirm('¿Quieres cancelar esta solicitud?')) return
-  const cancellationReason = globalThis.prompt('Indica el motivo de cancelación')?.trim()
-  if (!cancellationReason) {
-    pageMessage.value = 'Debes indicar el motivo de cancelación.'
-    return
-  }
   try {
-    const updated = await api<BookingRecord>(`/bookings/${id}/cancel`, {
-      method: 'PATCH',
-      body: { cancellationReason },
-    })
+    const updated = await api<BookingRecord>(`/bookings/${id}/cancel`, { method: 'PATCH' })
     bookings.value = bookings.value.map((item) => item.id === id ? updated : item)
     pageMessage.value = 'La solicitud fue cancelada.'
   } catch (error: unknown) {

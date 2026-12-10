@@ -1,15 +1,14 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule, TypeOrmModuleOptions } from '@nestjs/typeorm';
-import { ScheduleModule } from '@nestjs/schedule';
 import { AuthModule } from './auth/auth.module';
 import { UserModule } from './user/user.module';
+import { ExampleModule } from './example/example.module';
 import { BookingsModule } from './bookings/bookings.module';
 import { CatalogModule } from './catalog/catalog.module';
 import { StaffModule } from './staff/staff.module';
 import { HealthController } from './health/health.controller';
 import { validateEnvironment } from './config/env.validation';
-import { ContactModule } from './contact/contact.module';
 
 @Module({
   controllers: [HealthController],
@@ -19,7 +18,6 @@ import { ContactModule } from './contact/contact.module';
       envFilePath: '.env',
       validate: validateEnvironment,
     }),
-    ScheduleModule.forRoot(),
     TypeOrmModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService): TypeOrmModuleOptions => ({
@@ -41,7 +39,7 @@ import { ContactModule } from './contact/contact.module';
     }),
     UserModule,
     AuthModule,
-    ContactModule,
+    ExampleModule,
     BookingsModule,
     CatalogModule,
     StaffModule,

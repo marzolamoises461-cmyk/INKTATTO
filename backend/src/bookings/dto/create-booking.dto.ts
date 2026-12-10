@@ -1,11 +1,8 @@
-import { IsDateString, IsInt, IsNotEmpty, IsString, Matches, MaxLength, Min, MinLength } from 'class-validator';
-import { Type } from 'class-transformer';
+import { IsDateString, IsNotEmpty, IsString, Matches, MaxLength, MinLength } from 'class-validator';
 
 export class CreateBookingDto {
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  artistId!: number;
+  @IsString() @IsNotEmpty() @MaxLength(80)
+  artist!: string;
 
   @IsDateString()
   date!: string;

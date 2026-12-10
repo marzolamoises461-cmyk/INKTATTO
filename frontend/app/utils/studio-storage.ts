@@ -10,8 +10,7 @@ export interface BookingRequest {
   size: string
   name: string
   email: string
-  status: 'Solicitud pendiente' | 'Solicitud confirmada' | 'Solicitud cancelada' | 'Solicitud rechazada'
-  statusReason?: string
+  status: 'Solicitud pendiente' | 'Solicitud confirmada' | 'Solicitud cancelada'
   createdAt: string
 }
 

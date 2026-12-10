@@ -69,19 +69,5 @@ export function useAuth() {
     if (import.meta.client) localStorage.removeItem('inktatto-access-token')
   }
 
-  async function getFavorites(): Promise<string[]> {
-    if (!token.value) throw new Error('No has iniciado sesión.')
-    const response = await api<{ favorites: string[] }>('/catalog/favorites')
-    return response.favorites
-  }
-
-  async function toggleFavorite(slug: string): Promise<string[]> {
-    if (!token.value) throw new Error('Inicia sesión para guardar favoritos.')
-    const response = await api<{ favorites: string[] }>(`/catalog/favorites/${encodeURIComponent(slug)}`, {
-      method: 'PUT',
-    })
-    return response.favorites
-  }
-
-  return { user, token, api, login, register, initialize, logout, getFavorites, toggleFavorite }
+  return { user, token, api, login, register, initialize, logout }
 }

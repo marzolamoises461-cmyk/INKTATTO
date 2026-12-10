@@ -1,9 +1,7 @@
 import { Controller, Get, ServiceUnavailableException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
-import { ApiTags } from '@nestjs/swagger';
 
 @Controller('health')
-@ApiTags('health')
 export class HealthController {
   constructor(private readonly dataSource: DataSource) {}
 

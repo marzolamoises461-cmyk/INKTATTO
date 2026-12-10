@@ -35,8 +35,8 @@ describe('UserService', () => {
   });
 
   it('creates a user with normalized email, bcrypt password and user role', async () => {
-    const result = await service.create({ email: ' TEST@MAIL.COM ', password: 'secret123', fullName: 'Test User' });
-    expect(bcrypt.hash).toHaveBeenCalledWith('secret123', 10);
+    const result = await service.create({ email: ' TEST@MAIL.COM ', password: 'secret1', fullName: 'Test User' });
+    expect(bcrypt.hash).toHaveBeenCalledWith('secret1', 10);
     expect(result.email).toBe('test@mail.com');
     expect(result.password).toBe('hashed-password');
     expect(result.role).toBe('user');
@@ -44,7 +44,7 @@ describe('UserService', () => {
 
   it('rejects duplicate email', async () => {
     repository.existsBy.mockResolvedValue(true);
-    await expect(service.create({ email: 'a@b.com', password: 'secret123', fullName: 'Test' })).rejects.toBeInstanceOf(ConflictException);
+    await expect(service.create({ email: 'a@b.com', password: 'secret1', fullName: 'Test' })).rejects.toBeInstanceOf(ConflictException);
   });
 
   it('lists users ordered by creation date', async () => {
@@ -81,22 +81,10 @@ describe('UserService', () => {
     expect(repository.save).not.toHaveBeenCalled();
   });
 
-  it('deactivates an existing user without deleting the database record', async () => {
-    const existing = { id: 5, email: 'remove@mail.com', isActive: true } as User;
+  it('removes an existing user', async () => {
+    const existing = { id: 5, email: 'remove@mail.com' } as User;
     repository.findOneBy.mockResolvedValue(existing);
-    await service.deactivate(5);
-    expect(existing.isActive).toBe(false);
-    expect(repository.save).toHaveBeenCalledWith(existing);
-    expect(repository.remove).not.toHaveBeenCalled();
-  });
-
-  it('keeps already-deactivated users unchanged', async () => {
-    const existing = { id: 5, email: 'remove@mail.com', isActive: false } as User;
-    repository.findOneBy.mockResolvedValue(existing);
-
-    await service.deactivate(5);
-
-    expect(repository.save).not.toHaveBeenCalled();
-    expect(repository.remove).not.toHaveBeenCalled();
+    await service.remove(5);
+    expect(repository.remove).toHaveBeenCalledWith(existing);
   });
 });

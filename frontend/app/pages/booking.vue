@@ -37,7 +37,7 @@
                 Tatuador/a *
                 <select v-model="form.artist" name="artist" required>
                   <option disabled value="">Selecciona un perfil</option>
-                  <option v-for="artist in staffProfiles" :key="artist.id" :value="String(artist.id)">{{ artist.name }} · {{ artist.specialty }}</option>
+                  <option v-for="artist in artistProfiles" :key="artist.slug" :value="artist.slug">{{ artist.label }} · {{ artist.specialty }}</option>
                 </select>
               </label>
               <label class="studio-field">
@@ -79,26 +79,6 @@
                 <textarea v-model.trim="form.idea" name="idea" required minlength="10" maxlength="1200" placeholder="Motivo, referencias o significado que te gustaría explorar..." />
                 <span class="booking-character-count">{{ form.idea.length }} / 1200</span>
               </label>
-              <label class="studio-field booking-reference-upload">
-                Imágenes de referencia (opcional)
-                <input
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  multiple
-                  @change="referenceImages.handleChange"
-                />
-                <span>{{ referenceImages.selected.value.length }} / 5 seleccionadas · JPEG, PNG o WebP · máximo 5 MB cada una</span>
-              </label>
-              <p v-if="referenceImages.error.value" class="booking-error booking-image-error" role="alert">
-                {{ referenceImages.error.value }}
-              </p>
-              <div v-if="referenceImages.selected.value.length" class="booking-image-previews">
-                <figure v-for="(image, index) in referenceImages.selected.value" :key="image.url">
-                  <img :src="image.url" :alt="`Vista previa: ${image.file.name}`" />
-                  <figcaption>{{ image.file.name }}</figcaption>
-                  <button type="button" :aria-label="`Quitar ${image.file.name}`" @click="referenceImages.remove(index)">Quitar</button>
-                </figure>
-              </div>
             </div>
           </section>
 
@@ -126,21 +106,17 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import StudioLayout from '../components/StudioLayout.vue'
-import { useAuth } from '../composables/useAuth'
 import { artistProfiles } from '../data/studio'
-import { useBookingReferenceImages } from '../composables/useBookingReferenceImages'
 
 const route = useRoute()
 const { user, api, initialize } = useAuth()
-const timeSlots = ref(['10:00', '12:00', '15:00', '17:00'])
-const staffProfiles = ref<Array<{ id: number; name: string; specialty: string }>>([])
+const timeSlots = ['10:00', '12:00', '15:00', '17:00']
 const bodyAreas = ['Brazo', 'Espalda', 'Pierna', 'Hombro', 'Pecho', 'Costillas', 'Otra zona']
 const sizes = ['Pequeño · hasta 8 cm', 'Mediano · 8–18 cm', 'Grande · más de 18 cm', 'Por definir en consulta']
 const form = reactive({ name: '', email: '', artist: '', date: '', time: '', bodyArea: '', size: '', idea: '' })
-const referenceImages = useBookingReferenceImages()
 const minDate = ref('')
 const confirmation = ref('')
 const formError = ref('')
@@ -149,39 +125,16 @@ const submitting = ref(false)
 onMounted(async () => {
   const today = new Date()
   minDate.value = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
-  await initialize()
-  try {
-    const staff = await api('/staff')
-    staffProfiles.value = Array.isArray(staff) ? staff : []
-  } catch {
-    staffProfiles.value = []
-  }
   const requestedArtist = String(route.query.artist ?? '')
-  const profile = artistProfiles.find((artist) => artist.slug === requestedArtist)
-  if (profile) {
-    const staffProfile = staffProfiles.value.find((artist) => artist.name === profile.label)
-    if (staffProfile) form.artist = String(staffProfile.id)
-  }
+  if (artistProfiles.some((artist) => artist.slug === requestedArtist)) form.artist = requestedArtist
+  await initialize()
   if (user.value) {
     form.name = user.value.fullName
     form.email = user.value.email
   }
 })
 
-watch(() => [form.artist, form.date], async ([artistId, date]) => {
-  form.time = ''
-  if (!artistId || !date) return
-  try {
-    const availability = await api(`/availability/artists/${artistId}?date=${encodeURIComponent(date)}`)
-    timeSlots.value = Array.isArray(availability?.slots)
-      ? availability.slots.filter((slot: { available: boolean }) => slot.available).map((slot: { time: string }) => slot.time)
-      : []
-  } catch {
-    timeSlots.value = []
-  }
-})
-
-const artistLabel = computed(() => staffProfiles.value.find((artist) => String(artist.id) === form.artist)?.name ?? '')
+const artistLabel = computed(() => artistProfiles.find((artist) => artist.slug === form.artist)?.label ?? '')
 const formattedDate = computed(() => form.date
   ? new Intl.DateTimeFormat('es-CO', { dateStyle: 'long' }).format(new Date(`${form.date}T12:00:00`))
   : '')
@@ -203,21 +156,19 @@ async function submitRequest() {
   }
   submitting.value = true
   try {
-    const body = new FormData()
-    body.append('artistId', String(Number(form.artist)))
-    body.append('date', form.date)
-    body.append('time', form.time)
-    body.append('bodyArea', form.bodyArea)
-    body.append('size', form.size)
-    body.append('idea', form.idea)
-    referenceImages.files().forEach((file) => body.append('referenceImages', file, file.name))
     await api('/bookings', {
       method: 'POST',
-      body,
+      body: {
+        artist: form.artist,
+        date: form.date,
+        time: form.time,
+        bodyArea: form.bodyArea,
+        size: form.size,
+        idea: form.idea,
+      },
     })
     confirmation.value = '¡Solicitud enviada! Quedó guardada en la base de datos del estudio como pendiente. El equipo debe confirmar la fecha y el horario.'
     form.idea = ''
-    referenceImages.clear()
   } catch (error: unknown) {
     const detail = (error as { data?: { message?: string | string[] } }).data?.message
     formError.value = Array.isArray(detail) ? detail.join('. ') : detail ?? 'No se pudo enviar la solicitud. Comprueba tu conexión e inténtalo de nuevo.'
@@ -347,61 +298,6 @@ async function submitRequest() {
 
 .booking-idea {
   grid-column: 1 / -1;
-}
-
-.booking-reference-upload,
-.booking-image-error,
-.booking-image-previews {
-  grid-column: 1 / -1;
-}
-
-.booking-reference-upload input {
-  color: var(--studio-muted);
-  font: 11px 'DM Mono', monospace;
-}
-
-.booking-reference-upload > span {
-  color: var(--studio-muted);
-  font: 9px/1.6 'DM Mono', monospace;
-}
-
-.booking-image-previews {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
-  gap: 12px;
-}
-
-.booking-image-previews figure {
-  min-width: 0;
-  margin: 0;
-}
-
-.booking-image-previews img {
-  display: block;
-  width: 100%;
-  aspect-ratio: 1;
-  border: 1px solid var(--studio-line);
-  object-fit: cover;
-}
-
-.booking-image-previews figcaption {
-  overflow: hidden;
-  margin-top: 6px;
-  color: var(--studio-muted);
-  font-size: 9px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.booking-image-previews button {
-  margin-top: 5px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--studio-red);
-  cursor: pointer;
-  font: 9px 'DM Mono', monospace;
-  text-transform: uppercase;
 }
 
 .booking-character-count {

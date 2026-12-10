@@ -240,27 +240,13 @@
           <label class="screen-field">Tu nombre *<input v-model.trim="booking.name" autocomplete="name" required maxlength="100" /></label>
           <label class="screen-field">Correo electrónico *<input v-model.trim="booking.email" type="email" autocomplete="email" required maxlength="254" /></label>
           <label class="screen-field">Tatuador/a *
-            <select v-model="booking.artistId" required><option disabled value="">Selecciona un perfil</option><option v-for="artist in bookableTeamProfiles" :key="artist.id" :value="String(artist.id)">{{ artist.label }} · {{ artist.specialty }}</option></select>
-            <small v-if="!bookableTeamProfiles.length">El estudio aún no tiene artistas activos disponibles para reservar.</small>
+            <select v-model="booking.artist" required><option disabled value="">Selecciona un perfil</option><option v-for="artist in teamProfiles" :key="artist.slug" :value="artist.slug">{{ artist.label }} · {{ artist.specialty }}</option></select>
           </label>
           <label class="screen-field">Fecha preferida *<input v-model="booking.date" type="date" :min="minDate" required /></label>
-          <label class="screen-field">Horario preferido *<select v-model="booking.time" required :disabled="availabilityLoading || !timeSlots.length"><option disabled value="">Selecciona una hora disponible</option><option v-for="time in timeSlots" :key="time" :value="time">{{ formatBookingTime(time) }}</option></select><small v-if="availabilityLoading">Consultando horarios…</small><small v-else-if="availabilityMessage">{{ availabilityMessage }}</small><small v-else>Los horarios se calculan según la jornada del artista y sus bloqueos.</small></label>
+          <label class="screen-field">Horario preferido *<select v-model="booking.time" required><option disabled value="">Selecciona una hora</option><option v-for="time in timeSlots" :key="time" :value="time">{{ formatBookingTime(time) }}</option></select><small>Selecciona una hora entre las 9:00 AM y las 5:00 PM.</small></label>
           <label class="screen-field">Zona del cuerpo *<select v-model="booking.bodyArea" required><option disabled value="">Selecciona una zona</option><option v-for="area in bodyAreas" :key="area">{{ area }}</option></select></label>
           <label class="screen-field">Tamaño aproximado *<select v-model="booking.size" required><option disabled value="">Selecciona el tamaño</option><option v-for="size in sizes" :key="size">{{ size }}</option></select></label>
           <label class="screen-field screen-field--full">Describe tu idea *<textarea v-model.trim="booking.idea" minlength="10" maxlength="1200" required placeholder="Motivo, referencias o significado que te gustaría explorar..." /><small>{{ booking.idea.length }} / 1200</small></label>
-          <label class="screen-field screen-field--full booking-reference-upload">
-            Imágenes de referencia (opcional)
-            <input type="file" accept="image/jpeg,image/png,image/webp" multiple @change="referenceImages.handleChange" />
-            <small>{{ referenceImages.selected.value.length }} / 5 seleccionadas · JPEG, PNG o WebP · máximo 5 MB cada una</small>
-          </label>
-          <p v-if="referenceImages.error.value" class="screen-error screen-field--full" role="alert">{{ referenceImages.error.value }}</p>
-          <div v-if="referenceImages.selected.value.length" class="booking-image-previews screen-field--full">
-            <figure v-for="(image, index) in referenceImages.selected.value" :key="image.url">
-              <img :src="image.url" :alt="`Vista previa: ${image.file.name}`" />
-              <figcaption>{{ image.file.name }}</figcaption>
-              <button type="button" :aria-label="`Quitar ${image.file.name}`" @click="referenceImages.remove(index)">Quitar</button>
-            </figure>
-          </div>
           <p v-if="bookingError" class="screen-error" role="alert">{{ bookingError }}</p>
           <p v-if="bookingMessage" class="screen-notice screen-field--full" role="status">{{ bookingMessage }}</p>
           <button class="button button--solid screen-field--full" type="submit" :disabled="isSubmitting">{{ isSubmitting ? 'Enviando…' : 'Enviar solicitud al estudio' }} <span>↗</span></button>
@@ -282,7 +268,7 @@
           <img :src="artist.image" :alt="`Imagen de referencia para ${artist.label}`" loading="lazy" />
           <div><p>{{ artist.specialty }}</p><h3>{{ artist.label }}</h3><span>{{ artist.experience }}</span>
             <button class="button button--outline" type="button" @click="selectedArtist = artist">Consultar perfil <span>↗</span></button>
-            <a class="artist-book-link" href="#reserva" @click="booking.artistId = artist.id ? String(artist.id) : ''">Reservar una cita ↗</a>
+            <a class="artist-book-link" href="#reserva" @click="booking.artist = artist.slug">Reservar una cita ↗</a>
           </div>
         </article>
       </div>
@@ -291,7 +277,7 @@
         <h3>{{ selectedArtist.label }} <em>/ {{ selectedArtist.specialty }}</em></h3>
         <p>{{ selectedArtist.experience }}</p>
         <p>Los trabajos de referencia de esta especialidad están en la galería. <a href="#galeria">Explorar diseños ↗</a></p>
-        <a class="button button--solid" href="#reserva" @click="booking.artistId = selectedArtist.id ? String(selectedArtist.id) : ''">Solicitar consulta <span>↗</span></a>
+        <a class="button button--solid" href="#reserva" @click="booking.artist = selectedArtist.slug">Solicitar consulta <span>↗</span></a>
       </section>
     </section>
 
@@ -310,11 +296,11 @@
         <dl v-else class="profile-data"><div><dt>Nombre</dt><dd>{{ profile.name || 'Aún no indicado' }}</dd></div><div><dt>Correo</dt><dd>{{ profile.email || 'Aún no indicado' }}</dd></div></dl>
       </section>
       <section class="profile-subsection"><div class="screen-heading"><div><p class="eyebrow"><span></span> Agenda</p><h3>Próximas <em>solicitudes.</em></h3></div><a class="text-link" href="#reserva">Nueva solicitud <span>↗</span></a></div><p class="small-disclaimer">Las solicitudes no son citas confirmadas. Para modificar una cita real, contacta con el estudio.</p>
-        <article v-for="request in upcomingBookings" :key="request.id" class="saved-booking"><div><strong>{{ request.bodyArea }} · {{ request.time }}</strong><span>{{ displayDate(request.date) }} · {{ artistName(request.artist) }} · {{ request.status }}</span><span v-if="request.statusReason">Motivo: {{ request.statusReason }}</span></div><div v-if="request.status === 'Solicitud pendiente'" class="cancel-actions"><template v-if="pendingCancellation === request.id"><span>¿Cancelar solicitud?</span><button type="button" @click="cancelBooking(request.id)">Sí, cancelar</button><button type="button" @click="pendingCancellation = null">Volver</button></template><button v-else type="button" @click="pendingCancellation = request.id">Cancelar solicitud</button></div></article>
+        <article v-for="request in upcomingBookings" :key="request.id" class="saved-booking"><div><strong>{{ request.bodyArea }} · {{ request.time }}</strong><span>{{ displayDate(request.date) }} · {{ artistName(request.artist) }} · {{ request.status }}</span></div><div v-if="request.status === 'Solicitud pendiente'" class="cancel-actions"><template v-if="pendingCancellation === request.id"><span>¿Cancelar solicitud?</span><button type="button" @click="cancelBooking(request.id)">Sí, cancelar</button><button type="button" @click="pendingCancellation = null">Volver</button></template><button v-else type="button" @click="pendingCancellation = request.id">Cancelar solicitud</button></div></article>
         <p v-if="!upcomingBookings.length" class="empty-message">No tienes solicitudes próximas guardadas.</p>
       </section>
       <section class="profile-subsection"><div class="screen-heading"><div><p class="eyebrow"><span></span> Archivo personal</p><h3>Historial de <em>reservas.</em></h3></div></div>
-        <article v-for="request in historyBookings" :key="request.id" class="saved-booking"><div><strong>{{ request.bodyArea }} · {{ request.time }}</strong><span>{{ displayDate(request.date) }} · {{ artistName(request.artist) }} · {{ request.status }}</span><span v-if="request.statusReason">Motivo: {{ request.statusReason }}</span></div></article>
+        <article v-for="request in historyBookings" :key="request.id" class="saved-booking"><div><strong>{{ request.bodyArea }} · {{ request.time }}</strong><span>{{ displayDate(request.date) }} · {{ artistName(request.artist) }} · {{ request.status }}</span></div></article>
         <p v-if="!historyBookings.length" class="empty-message">Las solicitudes pasadas y canceladas aparecerán aquí.</p>
       </section>
       <section class="profile-subsection"><div class="screen-heading"><div><p class="eyebrow"><span></span> Colección personal</p><h3>Diseños <em>favoritos.</em></h3></div><a class="text-link" href="#galeria">Explorar trabajos <span>↗</span></a></div>
@@ -352,36 +338,12 @@
           <div><strong>{{ member.name }}</strong><span>{{ member.specialty }} · {{ member.isActive ? 'Activo' : 'Inactivo' }}</span><span>{{ member.bio }}</span></div>
           <div class="cancel-actions"><button type="button" @click="editStaff(member)">Editar</button><button type="button" @click="deleteStaff(member.id)">{{ member.isActive ? 'Desactivar' : 'Activar' }}</button></div>
         </article>
-        <h4>Solicitudes recibidas · {{ adminBookingTotal }}</h4>
-        <form class="screen-form admin-editor" @submit.prevent="applyAdminBookingFilters">
-          <label class="screen-field">Estado<select v-model="adminBookingStatus"><option value="">Todos</option><option value="pending">Pendiente</option><option value="quoted">Cotizada</option><option value="confirmed">Confirmada</option><option value="completed">Realizada</option><option value="cancelled">Cancelada</option><option value="rejected">Rechazada</option></select></label>
-          <label class="screen-field">Artista<select v-model="adminBookingArtist"><option value="">Todos</option><option v-for="artist in adminStaff" :key="artist.id" :value="String(artist.id)">{{ artist.name }}</option></select></label>
-          <label class="screen-field">Desde<input v-model="adminBookingFrom" type="date" /></label>
-          <label class="screen-field">Hasta<input v-model="adminBookingTo" type="date" /></label>
-          <div class="inline-actions screen-field--full"><button class="button button--solid" type="submit">Filtrar</button><button class="button button--outline" type="button" @click="clearAdminBookingFilters">Limpiar</button></div>
-        </form>
+        <h4>Solicitudes recibidas · {{ adminBookings.length }}</h4>
         <article v-for="request in adminBookings" :key="request.id" class="saved-booking">
-          <div><strong>#{{ request.id }} · {{ request.user?.fullName || 'Cliente' }} · {{ request.bodyArea }}</strong><span>{{ request.user?.email }} · {{ displayDate(request.date) }} · {{ request.time }} · {{ request.status === 'pending' ? 'Pendiente' : request.status === 'quoted' ? 'Cotizada' : request.status === 'confirmed' ? 'Confirmada' : request.status === 'completed' ? 'Realizada' : request.status === 'rejected' ? 'Rechazada' : 'Cancelada' }}</span><span>{{ request.artistRef.name }} · {{ request.size }} · {{ request.idea }}</span></div>
-          <div v-if="request.images.length" class="admin-booking-images" aria-label="Imágenes de referencia">
-            <a v-for="image in request.images" :key="image.id" :href="image.url" target="_blank" rel="noopener noreferrer" :aria-label="`Abrir imagen de referencia ${image.id} de la cita ${request.id}`">
-              <img :src="image.url" alt="Imagen de referencia de la cita" loading="lazy" />
-            </a>
-          </div>
-          <div v-if="request.status === 'pending' || request.status === 'quoted'" class="admin-quote-fields">
-            <label>Precio cotizado (COP)<input v-model.number="quoteDrafts[request.id].quotedPrice" type="number" min="0.01" step="0.01" required /></label>
-            <label>Anticipo (COP)<input v-model.number="quoteDrafts[request.id].depositAmount" type="number" min="0" step="0.01" /></label>
-            <label>Duración (minutos)<input v-model.number="quoteDrafts[request.id].estimatedDurationMinutes" type="number" min="1" step="1" required /></label>
-            <button type="button" @click="updateAdminBooking(request.id, 'quoted')">Guardar cotización</button>
-          </div>
-          <div class="cancel-actions" v-if="request.status === 'pending' || request.status === 'quoted'">
-            <button v-if="request.status === 'quoted' && (!request.depositAmount || Number(request.depositAmount) === 0 || request.depositPaymentStatus === 'APPROVED')" type="button" @click="updateAdminBooking(request.id, 'confirmed')">Confirmar cita</button>
-            <button type="button" @click="updateAdminBooking(request.id, 'cancelled')">Cancelar</button>
-            <button v-if="request.status === 'pending'" type="button" @click="updateAdminBooking(request.id, 'rejected')">Rechazar</button>
-            <span v-if="request.depositPaymentStatus === 'PENDING'">Esperando pago Wompi</span>
-          </div>
+          <div><strong>#{{ request.id }} · {{ request.user?.fullName || 'Cliente' }} · {{ request.bodyArea }}</strong><span>{{ request.user?.email }} · {{ displayDate(request.date) }} · {{ request.time }} · {{ request.status === 'pending' ? 'Pendiente' : request.status === 'confirmed' ? 'Confirmada' : 'Cancelada' }}</span><span>{{ request.artist }} · {{ request.size }} · {{ request.idea }}</span></div>
+          <div class="cancel-actions" v-if="request.status === 'pending'"><button type="button" @click="updateAdminBooking(request.id, 'confirmed')">Confirmar</button><button type="button" @click="updateAdminBooking(request.id, 'cancelled')">Cancelar</button></div>
         </article>
         <p v-if="!adminBookings.length" class="empty-message">Todavía no hay solicitudes registradas.</p>
-        <div v-if="adminBookingTotalPages > 1" class="inline-actions"><button class="button button--outline" type="button" :disabled="adminBookingPage <= 1" @click="changeAdminBookingPage(adminBookingPage - 1)">Anterior</button><span>Página {{ adminBookingPage }} de {{ adminBookingTotalPages }}</span><button class="button button--outline" type="button" :disabled="adminBookingPage >= adminBookingTotalPages" @click="changeAdminBookingPage(adminBookingPage + 1)">Siguiente</button></div>
         <h4>Clientes registrados · {{ adminUsers.length }}</h4>
         <article v-for="account in adminUsers" :key="account.id" class="saved-booking">
           <div><strong>{{ account.fullName }}</strong><span>{{ account.email }} · {{ account.role === 'admin' ? 'Administrador' : 'Cliente' }} · {{ account.isActive ? 'Cuenta activa' : 'Cuenta desactivada' }}</span></div>
@@ -393,14 +355,14 @@
     <section id="contacto" v-show="activePage === 'contacto'" class="home-screen contact-screen page-screen">
       <p class="eyebrow"><span></span> Estamos para escucharte</p>
       <h2>Hablemos de<br /><em>tu idea.</em></h2>
-      <p class="screen-intro">Cuéntanos sobre tu proyecto. Guardaremos tu mensaje y avisaremos al estudio.</p>
+      <p class="screen-intro">Cuéntanos sobre tu proyecto. El formulario prepara un correo en tu dispositivo; el sitio no tiene un servicio de envío conectado.</p>
       <div class="contact-layout">
         <form class="screen-form contact-form" @submit.prevent="sendContact">
           <label class="screen-field">Tu nombre *<input v-model.trim="contact.name" required maxlength="100" autocomplete="name" /></label>
           <label class="screen-field">Correo electrónico *<input v-model.trim="contact.email" type="email" required maxlength="254" autocomplete="email" /></label>
           <label class="screen-field screen-field--full">Mensaje *<textarea v-model.trim="contact.message" required minlength="10" maxlength="1500" placeholder="¿Qué te gustaría saber o crear?" /></label>
           <p v-if="contactMessage" class="screen-notice screen-field--full" role="status">{{ contactMessage }}</p>
-          <button class="button button--solid screen-field--full" type="submit" :disabled="contactSubmitting">{{ contactSubmitting ? 'Enviando…' : 'Enviar mensaje' }} <span>↗</span></button>
+          <button class="button button--solid screen-field--full" type="submit">Preparar mensaje <span>↗</span></button>
         </form>
         <div class="contact-details">
           <div><span>Correo electrónico</span><a href="mailto:hola@kagetattoo.es">hola@kagetattoo.es ↗</a></div>
@@ -417,7 +379,7 @@
         <form class="screen-form" @submit.prevent="submitLogin">
           <label v-if="isRegister" class="screen-field">Nombre completo<input v-model.trim="registerName" autocomplete="name" required maxlength="120" /></label>
           <label class="screen-field">Correo electrónico<input v-model.trim="loginEmail" type="email" required autocomplete="email" maxlength="190" /></label>
-          <label class="screen-field">Contraseña<input v-model="loginPassword" type="password" required :autocomplete="isRegister ? 'new-password' : 'current-password'" :minlength="isRegister ? 8 : undefined" maxlength="72" /></label>
+          <label class="screen-field">Contraseña<input v-model="loginPassword" type="password" required :autocomplete="isRegister ? 'new-password' : 'current-password'" minlength="6" maxlength="72" /></label>
           <p v-if="loginMessage" class="screen-notice" role="status">{{ loginMessage }}</p>
           <button class="button button--solid" type="submit" :disabled="isSubmitting">{{ isSubmitting ? 'Procesando…' : (isRegister ? 'Crear cuenta' : 'Iniciar sesión') }} <span>↗</span></button>
           <button class="text-link" type="button" @click="isRegister = !isRegister; loginMessage = ''">{{ isRegister ? 'Ya tengo una cuenta · Iniciar sesión' : '¿No tienes cuenta? Crear una' }}</button>
@@ -443,11 +405,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import heroImage from '~/assets/ChatGPT Image 10 sept 2026, 15_29_35.png'
 import { artistProfiles, categories, designs, type TattooDesign } from '~/data/studio'
 import { AUTH_TOKEN_KEY, type ApiBooking, type ApiUser, normalizeApiError } from '~/utils/api-client'
-import { useBookingReferenceImages } from '~/composables/useBookingReferenceImages'
 import {
   formatBookingDate,
   readBookings,
@@ -521,8 +482,7 @@ const pageIds = ['inicio', 'estudio', 'especialidades', 'frase', 'proceso', 'gal
 const activePage = ref('inicio')
 const selectedCategory = ref('Todos')
 const selectedDesign = ref<TattooDesign | null>(null)
-type TeamProfile = { id?: number; slug: string; label: string; specialty: string; experience: string; image: string }
-const selectedArtist = ref<TeamProfile | null>(null)
+const selectedArtist = ref<(typeof artistProfiles)[number] | null>(null)
 const favorites = ref<string[]>([])
 const bookings = ref<BookingRequest[]>([])
 const profile = ref<ClientProfile>({ name: '', email: '' })
@@ -533,7 +493,6 @@ const storageMessage = ref('')
 const bookingMessage = ref('')
 const bookingError = ref('')
 const contactMessage = ref('')
-const contactSubmitting = ref(false)
 const loginMessage = ref('')
 const pendingCancellation = ref<string | null>(null)
 const minDate = ref('')
@@ -552,19 +511,6 @@ const adminMessage = ref('')
 const adminLoading = ref(false)
 type AdminTattoo = { id: number; name: string; category: string; style: string; price: number; imageUrl: string; description: string; review: string; isActive: boolean }
 type AdminStaff = { id: number; name: string; specialty: string; bio: string | null; imageUrl: string | null; isActive: boolean }
-const adminBookingStatus = ref('')
-const adminBookingArtist = ref('')
-const adminBookingFrom = ref('')
-const adminBookingTo = ref('')
-const adminBookingPage = ref(1)
-const adminBookingLimit = ref(20)
-const adminBookingTotal = ref(0)
-const adminBookingTotalPages = ref(0)
-const quoteDrafts = reactive<Record<number, {
-  quotedPrice: number | null
-  depositAmount: number | null
-  estimatedDurationMinutes: number | null
-}>>({})
 const adminDesigns = ref<AdminTattoo[]>([])
 const adminStaff = ref<AdminStaff[]>([])
 const editingTattooId = ref<number | null>(null)
@@ -573,23 +519,20 @@ const tattooDraft = reactive({ name: '', category: '', style: '', price: 0, imag
 const staffDraft = reactive({ name: '', specialty: '', bio: '', imageUrl: '' })
 const remoteDesigns = ref<(TattooDesign & { price?: number })[]>([])
 const remoteStaff = ref<AdminStaff[]>([])
-const teamProfiles = computed<TeamProfile[]>(() => {
+const teamProfiles = computed(() => {
   if (!remoteStaff.value.length) return artistProfiles
   const activeRemote = remoteStaff.value
     .filter(member => member.isActive)
-    .map(member => ({ id: member.id, slug: `staff-${member.id}`, label: member.name, specialty: member.specialty, experience: member.bio || 'Equipo KAGE TATTOO', image: member.imageUrl || '/images/team/faver.webp' }))
+    .map(member => ({ slug: `staff-${member.id}`, label: member.name, specialty: member.specialty, experience: member.bio || 'Equipo KAGE TATTOO', image: member.imageUrl || '/images/team/faver.webp' }))
   // Moisés también forma parte del equipo local y no debe desaparecer
   // cuando la API devuelve personal administrado desde el panel.
   const moises = artistProfiles.find(member => member.slug === 'moises')
   const hasMoises = activeRemote.some(member => member.label.trim().toLowerCase() === 'moisés' || member.label.trim().toLowerCase() === 'moises')
   return hasMoises || !moises ? activeRemote : [...activeRemote, moises]
 })
-const bookableTeamProfiles = computed(() => teamProfiles.value.filter((member): member is TeamProfile & { id: number } => typeof member.id === 'number'))
 const runtimeConfig = useRuntimeConfig()
 const apiBase = String(runtimeConfig.public.apiBase).replace(/\/$/, '')
-const timeSlots = ref<string[]>([])
-const availabilityLoading = ref(false)
-const availabilityMessage = ref('')
+const timeSlots = ['09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00']
 const formatBookingTime = (time: string) => {
   const [hours, minutes] = time.split(':').map(Number)
   const suffix = hours < 12 ? 'AM' : 'PM'
@@ -601,14 +544,13 @@ const sizes = ['Pequeño · hasta 8 cm', 'Mediano · 8–18 cm', 'Grande · más
 const booking = reactive({
   name: '',
   email: '',
-  artistId: '',
+  artist: '',
   date: '',
   time: '',
   bodyArea: '',
   size: '',
   idea: '',
 })
-const referenceImages = useBookingReferenceImages()
 const contact = reactive({ name: '', email: '', message: '' })
 
 const galleryDesigns = computed(() => [...remoteDesigns.value, ...designs])
@@ -626,8 +568,8 @@ const favoriteDesigns = computed(() => favorites.value
 const today = new Date()
 const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
 const upcomingBookings = computed(() => bookings.value.filter((request) => request.date >= todayKey && (request.status === 'Solicitud pendiente' || request.status === 'Solicitud confirmada')))
-const historyBookings = computed(() => bookings.value.filter((request) => request.date < todayKey || request.status === 'Solicitud cancelada' || request.status === 'Solicitud rechazada'))
-const bookingArtist = computed(() => bookableTeamProfiles.value.find((artist) => String(artist.id) === booking.artistId)?.label ?? '')
+const historyBookings = computed(() => bookings.value.filter((request) => request.date < todayKey || request.status === 'Solicitud cancelada'))
+const bookingArtist = computed(() => teamProfiles.value.find((artist) => artist.slug === booking.artist)?.label ?? '')
 const bookingDate = computed(() => booking.date
   ? new Intl.DateTimeFormat('es-ES', { dateStyle: 'long' }).format(new Date(`${booking.date}T12:00:00`))
   : '')
@@ -662,8 +604,7 @@ function loadLocalData() {
 
 async function apiRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
   const headers = new Headers(options.headers || {})
-  const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData
-  if (options.body && !isFormData && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json')
+  if (options.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json')
   if (authToken.value) headers.set('Authorization', `Bearer ${authToken.value}`)
   const response = await fetch(`${apiBase}${path}`, { ...options, headers })
   const payload = await response.json().catch(() => null)
@@ -671,38 +612,12 @@ async function apiRequest<T>(path: string, options: RequestInit = {}): Promise<T
   return payload as T
 }
 
-let availabilityRequest = 0
-watch(() => [booking.artistId, booking.date] as const, async ([artistId, date]) => {
-  const requestId = ++availabilityRequest
-  booking.time = ''
-  timeSlots.value = []
-  availabilityMessage.value = ''
-  availabilityLoading.value = false
-  if (!artistId || !date) return
-
-  availabilityLoading.value = true
-  try {
-    const response = await apiRequest<{ slots: Array<{ time: string; available: boolean }> }>(
-      `/availability/artists/${encodeURIComponent(artistId)}?date=${encodeURIComponent(date)}`,
-    )
-    if (requestId !== availabilityRequest) return
-    timeSlots.value = response.slots.filter((slot) => slot.available).map((slot) => slot.time)
-    if (!timeSlots.value.length) availabilityMessage.value = 'No hay horarios disponibles para esta fecha.'
-  } catch (error) {
-    if (requestId !== availabilityRequest) return
-    availabilityMessage.value = error instanceof Error ? `No se pudieron consultar los horarios: ${error.message}` : 'No se pudieron consultar los horarios.'
-  } finally {
-    if (requestId === availabilityRequest) availabilityLoading.value = false
-  }
-})
-
 function mapApiBooking(item: ApiBooking): BookingRequest {
   return {
-    id: String(item.id), artist: item.artistRef.name, date: String(item.date).slice(0, 10), time: String(item.time).slice(0, 5),
+    id: String(item.id), artist: item.artist, date: String(item.date).slice(0, 10), time: String(item.time).slice(0, 5),
     bodyArea: item.bodyArea, size: item.size, idea: item.idea,
     name: item.user?.fullName || profile.value.name, email: item.user?.email || profile.value.email,
-    status: item.status === 'confirmed' || item.status === 'completed' ? 'Solicitud confirmada' : item.status === 'cancelled' ? 'Solicitud cancelada' : item.status === 'rejected' ? 'Solicitud rechazada' : 'Solicitud pendiente',
-    statusReason: item.status === 'rejected' ? item.rejectionReason ?? undefined : item.status === 'cancelled' ? item.cancellationReason ?? undefined : undefined,
+    status: item.status === 'confirmed' ? 'Solicitud confirmada' : item.status === 'cancelled' ? 'Solicitud cancelada' : 'Solicitud pendiente',
     createdAt: item.createdAt,
   }
 }
@@ -721,13 +636,6 @@ async function loadAccountData() {
     profileDraft.email = profile.value.email
     const remoteBookings = await apiRequest<ApiBooking[]>('/bookings/mine')
     bookings.value = remoteBookings.map(mapApiBooking)
-    try {
-      const favoriteResponse = await apiRequest<{ favorites: string[] }>('/catalog/favorites')
-      favorites.value = favoriteResponse.favorites
-      saveFavorites(favorites.value)
-    } catch {
-      favorites.value = readFavorites()
-    }
     if (isAdmin.value) await loadAdminDashboard()
     profileMessage.value = ''
   } catch (error) {
@@ -792,18 +700,15 @@ function handlePageLinkClick(event: MouseEvent) {
   navigateToPage(hash)
 }
 
-async function toggleFavorite(slug: string) {
-  if (!authToken.value) {
-    storageMessage.value = 'Inicia sesión para guardar favoritos.'
-    return
-  }
+function toggleFavorite(slug: string) {
   try {
-    const response = await apiRequest<{ favorites: string[] }>(`/catalog/favorites/${encodeURIComponent(slug)}`, { method: 'PUT' })
-    favorites.value = response.favorites
+    favorites.value = favorites.value.includes(slug)
+      ? favorites.value.filter((favorite) => favorite !== slug)
+      : [...favorites.value, slug]
     saveFavorites(favorites.value)
     storageMessage.value = ''
   } catch (error) {
-    storageMessage.value = error instanceof Error ? error.message : 'No se pudo guardar el favorito.'
+    storageMessage.value = error instanceof Error ? error.message : 'No se pudo guardar el favorito en este navegador.'
   }
 }
 
@@ -811,26 +716,17 @@ async function submitBooking() {
   bookingError.value = ''
   bookingMessage.value = ''
   if (!isAuthenticated.value) { bookingError.value = 'Inicia sesión o crea una cuenta antes de enviar tu solicitud.'; navigateToPage('acceso'); return }
-  if (!booking.artistId || !booking.date || !booking.time || !booking.bodyArea || !booking.size || booking.idea.length < 10) {
+  if (!booking.artist || !booking.date || !booking.time || !booking.bodyArea || !booking.size || booking.idea.length < 10) {
     bookingError.value = 'Completa todos los campos obligatorios. La idea debe tener al menos 10 caracteres.'; return
   }
   if (booking.date < minDate.value) { bookingError.value = 'Elige una fecha de hoy o posterior.'; return }
   isSubmitting.value = true
   try {
-    const body = new FormData()
-    body.append('artistId', booking.artistId)
-    body.append('date', booking.date)
-    body.append('time', booking.time)
-    body.append('bodyArea', booking.bodyArea)
-    body.append('size', booking.size)
-    body.append('idea', booking.idea)
-    referenceImages.files().forEach((file) => body.append('referenceImages', file, file.name))
-    await apiRequest<ApiBooking>('/bookings', { method: 'POST', body })
+    await apiRequest<ApiBooking>('/bookings', { method: 'POST', body: JSON.stringify({ artist: booking.artist, date: booking.date, time: booking.time, bodyArea: booking.bodyArea, size: booking.size, idea: booking.idea }) })
     const remoteBookings = await apiRequest<ApiBooking[]>('/bookings/mine')
     bookings.value = remoteBookings.map(mapApiBooking)
     bookingMessage.value = '¡Solicitud enviada! El estudio la recibió y revisará la disponibilidad. La cita aún no está confirmada.'
     booking.idea = ''
-    referenceImages.clear()
     navigateToPage('perfil')
   } catch (error) {
     bookingError.value = error instanceof Error ? `No se pudo enviar la solicitud: ${error.message}` : 'No se pudo enviar la solicitud.'
@@ -853,16 +749,8 @@ async function saveClientProfile() {
 async function cancelBooking(id: string) {
   const request = bookings.value.find((item) => item.id === id)
   if (!request || request.status !== 'Solicitud pendiente' || !isAuthenticated.value) return
-  const cancellationReason = globalThis.prompt('Indica el motivo de cancelación')?.trim()
-  if (!cancellationReason) {
-    profileMessage.value = 'Debes indicar el motivo de cancelación.'
-    return
-  }
   try {
-    await apiRequest<ApiBooking>(`/bookings/${encodeURIComponent(id)}/cancel`, {
-      method: 'PATCH',
-      body: JSON.stringify({ cancellationReason }),
-    })
+    await apiRequest<ApiBooking>(`/bookings/${encodeURIComponent(id)}/cancel`, { method: 'PATCH' })
     const remoteBookings = await apiRequest<ApiBooking[]>('/bookings/mine')
     bookings.value = remoteBookings.map(mapApiBooking)
     pendingCancellation.value = null
@@ -878,27 +766,11 @@ function artistName(slug: string) {
   return teamProfiles.value.find((artist) => artist.slug === slug)?.label ?? 'Artista por confirmar'
 }
 
-async function sendContact() {
-  contactMessage.value = ''
-  contactSubmitting.value = true
-  try {
-    const result = await apiRequest<{ id: number; notificationSent: boolean }>('/contact', {
-      method: 'POST',
-      body: JSON.stringify(contact),
-    })
-    contactMessage.value = result.notificationSent
-      ? 'El estudio recibió tu mensaje. Te responderemos por correo.'
-      : 'Tu mensaje se guardó, pero no se pudo notificar al estudio. Si es urgente, escríbenos directamente al correo indicado.'
-    contact.name = ''
-    contact.email = ''
-    contact.message = ''
-  } catch (error) {
-    contactMessage.value = error instanceof Error
-      ? error.message
-      : 'No se pudo enviar el mensaje. Inténtalo de nuevo más tarde.'
-  } finally {
-    contactSubmitting.value = false
-  }
+function sendContact() {
+  const subject = encodeURIComponent(`Consulta desde la web de Kage Tattoo · ${contact.name}`)
+  const body = encodeURIComponent(`Nombre: ${contact.name}\nCorreo: ${contact.email}\n\n${contact.message}`)
+  contactMessage.value = 'Se abrirá tu aplicación de correo con el mensaje preparado. El sitio no lo envía automáticamente.'
+  window.location.href = `mailto:hola@kagetattoo.es?subject=${subject}&body=${body}`
 }
 
 async function submitLogin() {
@@ -931,65 +803,19 @@ async function loadAdminDashboard() {
   adminLoading.value = true
   adminMessage.value = ''
   try {
-    const bookingParams = new URLSearchParams({
-      page: String(adminBookingPage.value),
-      limit: String(adminBookingLimit.value),
-    })
-    if (adminBookingStatus.value) bookingParams.set('status', adminBookingStatus.value)
-    if (adminBookingArtist.value) bookingParams.set('artistId', adminBookingArtist.value)
-    if (adminBookingFrom.value) bookingParams.set('from', adminBookingFrom.value)
-    if (adminBookingTo.value) bookingParams.set('to', adminBookingTo.value)
-    type PaginatedBookings = {
-      items: (ApiBooking & { user?: ApiUser })[]
-      total: number
-      page: number
-      limit: number
-      totalPages: number
-    }
     const [requests, accounts, tattoos, staff] = await Promise.all([
-      apiRequest<PaginatedBookings>(`/bookings?${bookingParams.toString()}`),
+      apiRequest<(ApiBooking & { user?: ApiUser })[]>('/bookings'),
       apiRequest<(ApiUser & { isActive: boolean })[]>('/users'),
       apiRequest<AdminTattoo[]>('/catalog/admin'),
       apiRequest<AdminStaff[]>('/staff/admin'),
     ])
-    adminBookings.value = requests.items
-    for (const request of requests.items) {
-      quoteDrafts[request.id] = {
-        quotedPrice: request.quotedPrice === null ? null : Number(request.quotedPrice),
-        depositAmount: request.depositAmount === null ? null : Number(request.depositAmount),
-        estimatedDurationMinutes: request.estimatedDurationMinutes,
-      }
-    }
-    adminBookingPage.value = requests.page
-    adminBookingLimit.value = requests.limit
-    adminBookingTotal.value = requests.total
-    adminBookingTotalPages.value = requests.totalPages
+    adminBookings.value = requests
     adminUsers.value = accounts
     adminDesigns.value = tattoos
     adminStaff.value = staff
   } catch (error) {
     adminMessage.value = error instanceof Error ? `No se pudo cargar la administración: ${error.message}` : 'No se pudo cargar la administración.'
   } finally { adminLoading.value = false }
-}
-
-function clearAdminBookingFilters() {
-  adminBookingStatus.value = ''
-  adminBookingArtist.value = ''
-  adminBookingFrom.value = ''
-  adminBookingTo.value = ''
-  adminBookingPage.value = 1
-  void loadAdminDashboard()
-}
-
-function applyAdminBookingFilters() {
-  adminBookingPage.value = 1
-  void loadAdminDashboard()
-}
-
-function changeAdminBookingPage(page: number) {
-  if (page < 1 || (adminBookingTotalPages.value && page > adminBookingTotalPages.value)) return
-  adminBookingPage.value = page
-  void loadAdminDashboard()
 }
 
 
@@ -1070,36 +896,11 @@ async function deleteStaff(id: number) {
   catch (error) { adminMessage.value = error instanceof Error ? error.message : 'No se pudo actualizar el trabajador.' }
 }
 
-async function updateAdminBooking(id: number, status: 'quoted' | 'confirmed' | 'cancelled' | 'rejected') {
-  let reasonBody: { cancellationReason?: string; rejectionReason?: string } = {}
-  let quoteBody: { quotedPrice?: number; depositAmount?: number; estimatedDurationMinutes?: number } = {}
-  if (status === 'quoted') {
-    const draft = quoteDrafts[id]
-    if (!draft || draft.quotedPrice === null || draft.estimatedDurationMinutes === null) {
-      adminMessage.value = 'Indica el precio y la duración estimada para cotizar.'
-      return
-    }
-    quoteBody = {
-      quotedPrice: draft.quotedPrice,
-      depositAmount: draft.depositAmount ?? 0,
-      estimatedDurationMinutes: draft.estimatedDurationMinutes,
-    }
-  }
-  if (status === 'cancelled' || status === 'rejected') {
-    const prompt = status === 'rejected' ? 'Indica el motivo de rechazo' : 'Indica el motivo de cancelación'
-    const reason = globalThis.prompt(prompt)?.trim()
-    if (!reason) {
-      adminMessage.value = 'Debes indicar un motivo.'
-      return
-    }
-    reasonBody = status === 'rejected' ? { rejectionReason: reason } : { cancellationReason: reason }
-  }
+async function updateAdminBooking(id: number, status: 'confirmed' | 'cancelled') {
   try {
-    await apiRequest<ApiBooking>(`/bookings/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status, ...quoteBody, ...reasonBody }) })
+    await apiRequest<ApiBooking>(`/bookings/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) })
     await loadAdminDashboard()
-    adminMessage.value = status === 'quoted' ? 'Cotización enviada al cliente.'
-      : status === 'confirmed' ? 'La solicitud quedó confirmada.'
-        : status === 'rejected' ? 'La solicitud fue rechazada.' : 'La solicitud quedó cancelada.'
+    adminMessage.value = status === 'confirmed' ? 'La solicitud quedó confirmada.' : 'La solicitud quedó cancelada.'
   } catch (error) { adminMessage.value = error instanceof Error ? error.message : 'No se pudo actualizar la solicitud.' }
 }
 
@@ -1290,12 +1091,6 @@ h1 em, h2 em, blockquote em { color: var(--red); font-style: italic; }
 .screen-field textarea { min-height: 112px; resize: vertical; }
 .screen-field input:focus, .screen-field select:focus, .screen-field textarea:focus { border-color: var(--red); }
 .screen-field--full { grid-column: 1 / -1; }
-.booking-reference-upload input { color: #a3a5a1; font: 10px 'DM Mono', monospace; }
-.booking-image-previews { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 12px; }
-.booking-image-previews figure { min-width: 0; margin: 0; }
-.booking-image-previews img { display: block; width: 100%; aspect-ratio: 1; border: 1px solid #343738; object-fit: cover; }
-.booking-image-previews figcaption { overflow: hidden; margin-top: 6px; color: #969994; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
-.booking-image-previews button { margin-top: 5px; padding: 0; border: 0; background: none; color: var(--red); cursor: pointer; font: 9px 'DM Mono', monospace; text-transform: uppercase; }
 .screen-field small, .booking-time small { color: #858985; font: 9px/1.6 'DM Mono', monospace; }
 .booking-time { min-width: 0; margin: 0; padding: 0; border: 0; }
 .booking-time legend { margin-bottom: 8px; }
@@ -1336,10 +1131,6 @@ h1 em, h2 em, blockquote em { color: var(--red); font-style: italic; }
 .saved-booking span, .cancel-actions { color: #a3a5a1; font-size: 10px; }
 .cancel-actions { display: flex; flex-wrap: wrap; justify-content: end; gap: 10px; align-items: center; }
 .cancel-actions button { border: 0; background: none; color: var(--paper); cursor: pointer; font: 9px 'DM Mono', monospace; text-transform: uppercase; }
-.admin-quote-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: 100%; }
-.admin-quote-fields label { display: grid; gap: 5px; color: #a3a5a1; font: 9px 'DM Mono', monospace; text-transform: uppercase; }
-.admin-quote-fields input { min-width: 0; padding: 8px; border: 1px solid #343738; background: #101313; color: var(--paper); }
-.admin-quote-fields button { justify-self: start; border: 0; background: none; color: var(--paper); cursor: pointer; font: 9px 'DM Mono', monospace; text-transform: uppercase; }
 .favorite-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 17px; }
 .contact-layout { display: grid; grid-template-columns: 1.1fr .8fr; gap: clamp(25px, 7vw, 85px); margin-top: 32px; }
 .contact-details { display: grid; align-content: start; }
@@ -1378,7 +1169,6 @@ h1 em, h2 em, blockquote em { color: var(--red); font-style: italic; }
   .related-designs__grid button, .favorite-grid button { min-height: 280px; }
   .screen-form, .profile-edit, .profile-data { grid-template-columns: 1fr; }
   .screen-field--full { grid-column: auto; }
-  .booking-image-previews { grid-column: 1 / -1; }
   .saved-booking { align-items: start; flex-direction: column; }
   .cancel-actions { justify-content: start; }
   .booking-times { grid-template-columns: repeat(2, 1fr); }
@@ -1551,8 +1341,5 @@ h1 em, h2 em, blockquote em { color: var(--red); font-style: italic; }
 .admin-panel .saved-booking { display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
 .admin-panel .saved-booking > div:first-of-type { flex:1; min-width:180px; }
 .admin-panel .saved-booking img { flex:0 0 auto; }
-.admin-booking-images { display:flex; flex:0 0 100%; gap:8px; }
-.admin-booking-images a { display:block; width:72px; height:72px; overflow:hidden; border:1px solid rgba(209,138,85,.3); border-radius:6px; }
-.admin-booking-images img { width:100%; height:100%; object-fit:cover; }
-@media(max-width:650px){ .admin-editor{grid-template-columns:1fr;} .admin-quote-fields { grid-template-columns:1fr; } }
+@media(max-width:650px){ .admin-editor{grid-template-columns:1fr;} }
 </style>

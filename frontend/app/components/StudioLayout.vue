@@ -46,7 +46,6 @@
 
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { useAuth } from '../composables/useAuth'
 
 defineProps<{ active?: string }>()
 

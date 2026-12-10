@@ -39,10 +39,5 @@ export class UserService {
     this.users.merge(user, changes);
     return this.users.save(user);
   }
-  async deactivate(id: number): Promise<void> {
-    const user = await this.findOne(id);
-    if (!user.isActive) return;
-    user.isActive = false;
-    await this.users.save(user);
-  }
+  async remove(id: number): Promise<void> { const user = await this.findOne(id); await this.users.remove(user); }
 }
