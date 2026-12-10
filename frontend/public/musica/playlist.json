@@ -1,0 +1,25 @@
+{
+  "tracks": [
+    {
+      "id": "sweet-dreams-instrumental",
+      "title": "Sweet Dreams Instrumental",
+      "artist": "Eurythmics",
+      "category": "Oscuro",
+      "file": "/musica/Eurythmics%20-%20Sweet%20Dreams%20Instrumental.mp3"
+    },
+    {
+      "id": "moscow-mule-instrumental",
+      "title": "Moscow Mule (Instrumental)",
+      "artist": "Bad Bunny",
+      "category": "Urbano suave",
+      "file": "/musica/Bad%20Bunny%20-%20Moscow%20Mule%20%28Instrumental%29.mp3"
+    },
+    {
+      "id": "anuel-vibra",
+      "title": "Vibra (Instrumental)",
+      "artist": "Anuel AA",
+      "category": "Urbano intenso",
+      "file": "/musica/Anuel%20AA%20-%20Vibra%20%28Instrumental%29.mp3"
+    }
+  ]
+}
